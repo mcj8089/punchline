@@ -1,0 +1,777 @@
+/* styles.css — pipy-creator 模板样式
+   结构：① 设计舞台 ② 开屏 ③ HUD ④ 按钮/面板 ⑤ 引导 ⑥ 触屏 ⑦ 覆盖层
+   规则：横屏固定舞台 1280×720（禁止 9:16）；按钮只靠 --ui-btn-h 统一高度，变体只改配色；
+       所有 UI 是游戏原生材质（描边 + 硬底边阴影 + 裁切），不是网页控件。 */
+
+:root {
+  --ui-btn-h: 56px;
+  --ui-radius: 18px;
+  --ui-ink: #2a1f3d;
+  --ui-line: 3px;
+  --ui-cream: #fff8ec;
+  --ui-paper: #fffdf7;
+  --ui-primary: #ff8a3d;
+  --ui-primary-d: #d9661f;
+  --ui-primary-l: #ffb877;   /* 糖果皮顶部受光色 = primary 提亮一档 */
+  --ui-accent: #4cc9f0;
+  --ui-accent-d: #2596bd;
+  --ui-accent-l: #9be8fb;
+  --ui-good: #57c85a;
+  --ui-bad: #ef476f;
+  --ui-shadow: 0 5px 0 var(--ui-ink);
+  /* 触屏点击目标下限：设计舞台会被缩到 ~0.57 倍，逻辑尺寸 ≥78px 才保证物理 ≥44px */
+  --tap-min: 44px;
+  --stage-scale: 1;
+}
+
+* { box-sizing: border-box; }
+
+/* hidden 属性必须压过 .hud/.btn 等显式 display（否则「隐藏」的 HUD 会穿透覆盖层） */
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #10131f;
+  color: var(--ui-ink);
+  font-family: "Baloo 2", "Nunito", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+/* ---------- ⓪ 留白兜底：主题色光晕，避免非 16:9 屏幕出现纯黑边 ---------- */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--ui-ink);
+  overflow: hidden;
+}
+
+.backdrop::before {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  background:
+    radial-gradient(closest-side at 28% 26%, var(--ui-accent), transparent 72%),
+    radial-gradient(closest-side at 76% 72%, var(--ui-primary), transparent 72%);
+  opacity: .34;
+  filter: blur(46px);
+}
+
+/* 居中暗角，让舞台边界看起来是「压暗」而不是「切断」 */
+.backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(125% 125% at 50% 50%, transparent 38%, rgba(0, 0, 0, .55));
+}
+
+/* ---------- ① 渲染层：铺满视口 ---------- */
+.game-root {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.game-root canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- ② 设计舞台：逻辑坐标 1280×720，映射层自适应（见 src/core/viewport.js） ---------- */
+.stage {
+  position: fixed;
+  /* 用 ox/oy + 左上角原点缩放：与 canvas 的 translate(ox,oy)·scale 完全同一套变换，避免半像素错位 */
+  left: var(--stage-ox, 0px);
+  top: var(--stage-oy, 0px);
+  width: 1280px;
+  height: 720px;
+  transform: scale(var(--stage-scale));
+  transform-origin: top left;
+  overflow: hidden;
+  border-radius: 0;
+  background: transparent;
+  z-index: 2;
+}
+
+/* contain 模式下舞台边界可见，用阴影交代它是「一块屏」 */
+body[data-fit="contain"] .stage { box-shadow: 0 24px 80px rgba(0, 0, 0, .45); }
+
+.ui-root {
+  position: absolute;
+  inset: 0;
+}
+
+.ui-root {
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ui-root > * { pointer-events: auto; }
+
+/* ---------- ② 开屏：pipygames.com + 加载动画 + 真实百分比 ---------- */
+.boot {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(1200px 700px at 30% 15%, #2b3c74 0%, #17203c 55%, #0d1224 100%);
+  transition: opacity .45s ease, visibility .45s ease;
+}
+
+.boot.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.boot__card {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding: 40px 54px 34px;
+  border: 4px solid rgba(255, 255, 255, .16);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, .05);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .16);
+  backdrop-filter: blur(6px);
+}
+
+.boot__brand {
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: .5px;
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, .35);
+}
+
+.boot__brand span { color: var(--ui-accent); }
+
+/* 三个小球绕圈：与玩法的「接取」动作呼应，纯 CSS 不占资源 */
+.boot__orb {
+  position: relative;
+  width: 84px;
+  height: 84px;
+}
+
+.boot__orb i {
+  position: absolute;
+  inset: 0;
+  border: 3px solid rgba(255, 255, 255, .14);
+  border-top-color: var(--ui-accent);
+  border-radius: 50%;
+  animation: boot-spin 1.5s linear infinite;
+}
+
+.boot__orb i:nth-child(2) {
+  inset: 12px;
+  border-top-color: var(--ui-primary);
+  animation-duration: 1.1s;
+  animation-direction: reverse;
+}
+
+.boot__orb i:nth-child(3) {
+  inset: 24px;
+  border-top-color: var(--ui-good);
+  animation-duration: .8s;
+}
+
+.boot__orb::after {
+  content: "";
+  position: absolute;
+  inset: 36px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 18px rgba(255, 255, 255, .8);
+  animation: boot-pulse 1s ease infinite alternate;
+}
+
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+@keyframes boot-pulse { from { transform: scale(.8); opacity: .65; } to { transform: scale(1.1); opacity: 1; } }
+
+.boot__bar {
+  position: relative;
+  width: 320px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .12);
+  overflow: hidden;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, .45);
+}
+
+.boot__bar em {
+  display: block;
+  width: 0%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ui-accent), var(--ui-primary));
+  box-shadow: 0 0 14px rgba(76, 201, 240, .8);
+  transition: width .25s ease;
+}
+
+.boot__row {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  color: #cfd8ef;
+  font-size: 15px;
+}
+
+/* 百分比数字：必须真实推进（由 src/core/assets.js 预载进度驱动） */
+.boot__pct {
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 22px;
+  color: #fff;
+}
+
+.boot__pct b { font-size: 30px; }
+
+.boot__tip { opacity: .8; }
+
+/* ---------- ③ HUD ---------- */
+.hud {
+  position: absolute;
+  /* 用 viewport 给的安全区做内缩：cover 模式上下被裁时 HUD 会自己往里让 */
+  inset: max(18px, var(--safe-t, 0px)) max(20px, var(--safe-r, 0px)) auto max(20px, var(--safe-l, 0px));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.hud__group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 12px;
+  background: var(--ui-cream);
+  box-shadow: 0 4px 0 var(--ui-ink);
+  font-weight: 800;
+  font-size: 17px;
+  color: var(--ui-ink);
+  white-space: nowrap;
+}
+
+.chip__label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  opacity: .55;
+}
+
+.chip__value { font-variant-numeric: tabular-nums; }
+
+.chip--lives { background: #fff1f4; }
+.chip--goal { background: #eefbf0; }
+.chip--coins { background: #fff6dd; }    /* 金币芯片：淡金底，和 goal 的淡绿底区分 */
+
+.hearts { display: inline-flex; gap: 4px; }
+
+.heart {
+  display: block;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ui-bad);
+  transition: opacity .18s ease, transform .18s ease;
+}
+
+.heart.is-off { opacity: .22; transform: scale(.86); }
+
+/* 声音按钮：两枚图标按静音状态互斥显示 */
+#btn-sound .ico-off { display: none; }
+body.is-muted #btn-sound .ico-on { display: none; }
+body.is-muted #btn-sound .ico-off { display: grid; }
+
+.corner-actions {
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+/* HUD 内进度条：轮廓 + 分段 + 流动，不是纯色细条 */
+.bar {
+  position: relative;
+  width: 190px;
+  height: 16px;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 12px;
+  background: #ffe9c9;
+  box-shadow: 0 4px 0 var(--ui-ink);
+  overflow: hidden;
+}
+
+.bar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #ffd166, var(--ui-primary));
+  transition: width .18s linear;
+}
+
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, rgba(42, 31, 61, .18) 0 2px, transparent 2px 22px);
+  pointer-events: none;
+}
+
+/* ---------- ④ 按钮与面板 ---------- */
+.btn {
+  /* 糖果 3D 默认材质：单色相渐变 + 顶高光 + 底暗边 + 硬投影（见 references/ui-candy-pop.md） */
+  --edge: var(--ui-primary-d);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: var(--ui-btn-h);
+  padding: 0 20px;
+  border: var(--ui-line) solid var(--edge);
+  border-radius: var(--ui-radius);
+  background: linear-gradient(180deg, var(--ui-primary-l) 0%, var(--ui-primary) 52%, var(--ui-primary) 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, .42),
+    inset 0 -6px 0 rgba(0, 0, 0, .16),
+    0 6px 0 var(--edge),
+    0 10px 18px rgba(20, 10, 32, .20);
+  color: #fff;
+  font: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: .01em;
+  cursor: pointer;
+  transition: transform .12s ease, box-shadow .12s ease, filter .12s ease;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .22);
+}
+
+.btn:hover { transform: translateY(-2px); filter: brightness(1.03);
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.48), inset 0 -6px 0 rgba(0,0,0,.16),
+              0 8px 0 var(--edge), 0 14px 22px rgba(20,10,32,.22); }
+.btn:active { transform: translateY(5px); filter: brightness(.97);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.30), inset 0 -2px 0 rgba(0,0,0,.18),
+              0 1px 0 var(--edge), 0 2px 4px rgba(20,10,32,.18); }
+.btn[disabled] { filter: grayscale(.6) brightness(.92); opacity: .72; cursor: not-allowed; transform: none;
+  box-shadow: inset 0 3px 0 rgba(255,255,255,.30), inset 0 -6px 0 rgba(0,0,0,.14), 0 4px 0 var(--edge); }
+
+/* 变体只改配色，尺寸永远由 .btn 决定（禁止 --big / 固定 height / 字号差） */
+.btn--accent { --edge: var(--ui-accent-d); background: linear-gradient(180deg, #9BE8FB 0%, var(--ui-accent) 55%, var(--ui-accent) 100%); color: #06283a; text-shadow: none; }
+.btn--ghost { --edge: #c9c2d6; background: linear-gradient(180deg, #fff 0%, var(--ui-paper) 60%, var(--ui-paper) 100%); color: var(--ui-ink); text-shadow: none; }
+.btn--ad { --edge: var(--ui-primary-d); background: linear-gradient(180deg, #ffc97e 0%, #ffb44d 42%, var(--ui-primary) 100%); }
+
+/* 图标贴片：按钮右侧的白色圆角小块，糖果皮最强识别符号 */
+.btn__chip {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  border-radius: calc(var(--ui-radius) * .5);
+  background: #fff;
+  color: var(--ui-ink);
+  box-shadow: inset 0 -2px 0 rgba(42, 31, 61, .12), 0 2px 0 rgba(42, 31, 61, .10);
+}
+
+.btn--icon {
+  --edge: #c9c2d6;
+  width: var(--ui-btn-h);
+  min-width: var(--ui-btn-h);
+  padding: 0;
+  border-radius: 12px;
+  background: var(--ui-paper);
+  color: var(--ui-ink);
+  text-shadow: none;
+}
+
+.btn__icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: currentColor;
+}
+
+.btn__icon svg { inline-size: 100%; block-size: 100%; display: block; }
+
+/* 助攻按钮：次数徽标常显（玩家必须知道还剩几次 + 用光能换什么）
+   三态：ready 有次数 / refill 用光可看广告补 / empty 本局补充额度用尽 */
+/* HUD 整体 pointer-events:none，可点击元素必须自己打开 */
+#btn-assist { position: relative; overflow: visible; pointer-events: auto; }
+
+.assist__badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 24px;
+  padding: 0 5px;
+  border: 2px solid var(--ui-ink);
+  border-radius: 12px;
+  background: var(--ui-primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+#btn-assist[data-state="refill"] .assist__badge { background: var(--ui-accent); color: #06283a; }
+#btn-assist[data-state="empty"] .assist__badge { background: var(--ui-bad); }
+
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* 糖果皮：同屏按钮等宽（宽高比失衡会立刻显得像网页弹窗） */
+.btn-row > .btn { min-width: 176px; }
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(13, 18, 36, .52);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease;
+  z-index: 30;
+}
+
+.overlay.is-open { opacity: 1; visibility: visible; }
+
+.panel {
+  width: 470px;
+  max-height: 86vh;
+  overflow: hidden;
+  padding: 26px 28px 24px;
+  border: 4px solid var(--ui-ink);
+  border-radius: 24px;
+  background: var(--ui-cream);
+  box-shadow: 0 12px 0 var(--ui-ink), inset 0 2px 0 #fff;
+  text-align: center;
+}
+
+.panel__title {
+  margin: 0 0 6px;
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: .01em;
+}
+
+.panel__desc {
+  margin: 0 0 18px;
+  font-size: 16px;
+  line-height: 1.45;
+  opacity: .78;
+}
+
+.panel__stats {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  margin: 0 0 18px;
+}
+
+.stat { display: grid; gap: 2px; }
+.stat__label { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .55; font-weight: 700; }
+.stat__value { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+.panel__ad {
+  margin-top: 10px;
+  padding-top: 14px;
+  border-top: 2px dashed rgba(42, 31, 61, .18);
+  display: grid;
+  gap: 10px;
+}
+
+/* ---------- ⑤ 新手引导（页面底部按键 + 游戏内手势） ---------- */
+.keybar {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 999px;
+  background: rgba(255, 248, 236, .94);
+  box-shadow: 0 5px 0 var(--ui-ink);
+  font-size: 15px;
+  font-weight: 800;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .25s ease, transform .25s ease, visibility .25s ease;
+}
+
+.keybar.is-open { opacity: 1; visibility: visible; }
+.keybar.is-dim { opacity: .45; }
+
+.keybar__item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+
+.keycap svg { width: 15px; height: 15px; display: block; }
+
+.keycap {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 32px;
+  padding: 0 8px;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 0 var(--ui-ink);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.keybar__sep { width: 3px; height: 18px; border-radius: 12px; background: rgba(42, 31, 61, .18); }
+
+/* 游戏内手势/操作提示：浮在场景里的指点手 + 气泡 */
+.hint {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, visibility .2s ease;
+  pointer-events: none;
+}
+
+.hint.is-open { opacity: 1; visibility: visible; }
+
+.hint__hand {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .92);
+  border: var(--ui-line) solid var(--ui-ink);
+  box-shadow: 0 4px 0 var(--ui-ink);
+  animation: hint-drag 1.4s ease infinite;
+}
+
+.hint__hand svg { width: 24px; height: 24px; }
+
+@keyframes hint-drag {
+  0%, 100% { transform: translateX(-14px); }
+  50% { transform: translateX(14px); }
+}
+
+.hint__text {
+  padding: 6px 14px;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 12px;
+  background: var(--ui-paper);
+  box-shadow: 0 4px 0 var(--ui-ink);
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* 关卡横幅：顶部滑入，不弹框 */
+.banner {
+  position: absolute;
+  left: 50%;
+  /* banner 也是 HUD 级元素：cover 模式被裁时跟着安全区下移，别顶出屏幕 */
+  top: calc(88px + var(--safe-t, 0px));
+  transform: translate(-50%, -14px);
+  padding: 10px 22px;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 12px;
+  background: var(--ui-accent);
+  box-shadow: 0 5px 0 var(--ui-ink);
+  color: #06283a;
+  font-size: 18px;
+  font-weight: 900;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .22s ease, transform .22s ease, visibility .22s ease;
+  z-index: 20;
+  white-space: nowrap;
+}
+
+.banner.is-open { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+/* ---------- ⑥ 触屏控件（仅触摸设备出现） ---------- */
+.touch-controls {
+  position: absolute;
+  inset: auto 0 20px 0;
+  display: none;
+  justify-content: space-between;
+  padding: 0 24px;
+  pointer-events: none;
+}
+
+.touch-controls.is-on { display: flex; }
+
+.pad {
+  display: flex;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.pad__btn {
+  width: 88px;
+  height: 88px;
+  min-inline-size: 88px;
+  min-block-size: 88px;
+  display: grid;
+  place-items: center;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 24px;
+  background: rgba(255, 253, 247, .9);
+  box-shadow: 0 6px 0 var(--ui-ink);
+  color: var(--ui-ink);
+  touch-action: none;
+}
+
+.pad__btn:active { transform: translateY(4px); box-shadow: 0 2px 0 var(--ui-ink); }
+.pad__btn svg { width: 32px; height: 32px; }
+
+/* ---------- ⑦ 提示气泡 ---------- */
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 92px;
+  transform: translate(-50%, 10px);
+  padding: 10px 20px;
+  border: var(--ui-line) solid var(--ui-ink);
+  border-radius: 12px;
+  background: var(--ui-ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .2s ease, transform .2s ease, visibility .2s ease;
+  z-index: 40;
+  white-space: nowrap;
+}
+
+.toast.is-open { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+
+/* 刘海/圆角：安全区已由 viewport 写入 --safe-*，这里再叠一层系统 inset 兜底 */
+@supports (padding: max(0px)) {
+  .keybar, .hint { margin-bottom: env(safe-area-inset-bottom); }
+}
+
+/* ---------- 过关结算：先给明确反馈，不再无提示直接跳关 ---------- */
+/* 结算背后的 canvas 仍在逐帧重绘，实时 backdrop-filter 会额外建合成层、放大任何像素位移；
+   改用纯半透明遮罩：画面静止、更省 GPU，其余 overlay 保留毛玻璃。 */
+#ov-clear {
+  background: rgba(13, 18, 36, .62);
+  backdrop-filter: none;
+}
+.panel--clear {
+  position: relative;
+  width: 500px;
+  padding-top: 30px;
+  padding-bottom: 20px;
+  overflow: visible;              /* 评级贴纸要骑在面板上沿，不能被圆角裁掉 */
+  transform: translateY(14px) scale(.96);
+  transition: transform .24s ease;
+}
+#ov-clear.is-open .panel--clear { transform: translateY(0) scale(1); }
+
+.clear__stamp {
+  position: absolute;
+  top: -26px; left: 26px;
+  transform: rotate(-8deg);       /* 贴左上角，不压住居中的标题与评价文字 */
+  width: 68px; height: 68px;
+  display: grid; place-items: center;
+  border: 4px solid var(--ui-ink);
+  border-radius: 24px;
+  background: var(--ui-accent);
+  box-shadow: 0 6px 0 var(--ui-ink);
+  color: #06283a;
+  font-size: 38px; font-weight: 900; line-height: 1;
+}
+.clear__eyebrow {
+  margin: 0 0 4px;
+  font-size: 13px; font-weight: 900;
+  letter-spacing: .18em; text-transform: uppercase;
+  opacity: .62;
+}
+.panel--clear .panel__desc { margin-bottom: 16px; font-size: 15px; }
+
+.clear__total {
+  display: flex; align-items: baseline; justify-content: center; gap: 10px;
+  margin: -4px 0 18px;
+  font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  opacity: .7;
+}
+.clear__total b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.clear__coins {
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--ui-accent);
+  color: #06283a;
+  font-size: 14px; font-weight: 900;
+}
+.clear__coins i { font-style: normal; }
+
+.clear__hint { margin: 12px 0 8px; font-size: 13px; font-weight: 700; opacity: .62; }
+.clear__timer {
+  height: 10px;
+  border: 2px solid var(--ui-ink);
+  border-radius: 12px;
+  background: rgba(42, 31, 61, .12);
+  overflow: hidden;
+}
+.clear__timer em {
+  display: block; height: 100%; width: 100%;
+  border-radius: 12px;
+  background: var(--ui-accent);
+  transition: width .12s ease;
+}
+#ov-clear.is-busy .clear__hint { opacity: .95; }
+#ov-clear.is-busy .clear__timer { opacity: .4; }
+#ov-clear.is-busy .btn { pointer-events: none; opacity: .6; }
+
+/* ---------- ⑧ 无障碍 ---------- */
+/* 键盘用户必须看得见焦点；触屏点击时不该出现描边 */
+:focus-visible {
+  outline: 4px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+button:focus:not(:focus-visible) { outline: none; }
+
+/* 前庭敏感用户：去掉震动、闪烁与循环动效，玩法逻辑完全不变 */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+  .boot__orb i { animation: none; }
+}

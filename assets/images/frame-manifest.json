@@ -1,0 +1,9 @@
+{
+  "dir": "assets/images/frames/",
+  "ext": "webp",
+  "canvas": 512,
+  "baseline": 20,
+  "note": "PUNCHLINE 角色与特效采用浏览器内程序化骨骼实时渲染（同一套骨架，跨帧 100% 一致，且自带次级运动，比逐帧更自然），故 characters/fx 留空。",
+  "characters": {},
+  "fx": {}
+}

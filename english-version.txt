@@ -1,0 +1,46 @@
+PUNCHLINE — Game Info (English)
+=================================
+
+Title:
+PUNCHLINE — One Punch Silencer
+
+Category:
+Casual (Arcade · Punch-out · Aim · Reflex · 2.5D · Single-player · Browser · Free)
+
+TAGS:
+Casual, Arcade, Punch, Boxing, Aim, Reflex, Beat-Timed, Ragdoll, 2.5D, Single-player, Level-Based, Browser Game, HTML5, Free-to-Play, No Download, Desktop and Mobile, Mouse Controls, Touch Controls
+
+Short Description:
+A first-person telescoping-punch arena. The guy in the middle of the ring never stops showing off — hips swinging, hands waving, full of himself. Line the reticle up on his chest, wait for the beat change, and lay him out. The spring-loaded fist stretches to whatever distance you aimed. Hit on the beat for a Perfect — slow-mo and a bigger ragdoll launch. Eight levels, two chapters, eight hand-painted stages. Free in your browser.
+
+How to Play:
+You are a boxer in a first-person arena. The taunter stands in front of you, dancing, and you never chase him.
+
+Aim. Move the reticle with the mouse or drag on touch, or use the on-screen arrows. Reticle speed is 980 pixels per second.
+
+Lock. Hold your aim steady on the target for 0.30 seconds and the fist auto-locks. Fire radius is 60 pixels.
+
+Fire. Press to punch. The fist extends at 2600 pixels per second and reaches up to 820 pixels away — about 0.14 seconds to full extension, hitscan feel. Retraction speed is 2200. Punch cooldown is 360 milliseconds.
+
+Perfect. The taunter dances at 120 BPM. Hit the beat-change moment inside a ±170 millisecond window and it triggers Perfect: slow-motion and a bigger ragdoll launch.
+
+Hit radius. The taunter's torso takes a 72-pixel hit box. The tutorial level widens it by 60 percent so you cannot fail.
+
+Ragdoll. When he goes down, gravity pulls at 1500. Acceleration ramps in over 0.12 seconds, friction over 0.18.
+
+Eight levels across two chapters, each in its own hand-painted location:
+- Chapter 1 — Day Street: rooftop gym, brick alley, vent deck, loading bay.
+- Chapter 2 — Night Stage: studio stage, mirror backstage, neon skywalk, final dome.
+
+Obstacles and decoys appear from level 2 onward. A load-bearing brick pillar in the middle of the alley really does block your punch line.
+
+Three glove skins in the shop:
+- Classic — free.
+- Ember — 30 coins, orange tint.
+- Violet — 80 coins, purple tint.
+
+Starting lives: 3. One coin per knockdown. Assists freeze the dance step for 2.6 seconds so you can aim calmly.
+
+Candy-pop UI, bilingual English and Chinese, 132 BPM arcade soundtrack.
+
+Free, no install, no account. Line the reticle. Wait for the beat. One punch.

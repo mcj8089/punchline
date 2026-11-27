@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>PUNCHLINE | pipygames.com</title>
+<meta name="description" content="A first-person telescoping-punch arena: line up the taunter mid-showoff and knock him flat." />
+<meta name="theme-color" content="#2a2150" />
+<link rel="icon" href="data:," />
+
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="pipygames.com" />
+<meta property="og:title" content="PUNCHLINE — 一拳收声" />
+<meta property="og:description" content="A first-person telescoping-punch arena: line up the taunter mid-showoff and knock him flat." />
+<meta property="og:url" content="https://pipygames.com/games/punchline/" />
+<meta property="og:image" content="https://pipygames.com/games/punchline/poster.jpg" />
+<meta property="og:image:type" content="image/jpeg" />
+<meta property="og:image:width" content="800" />
+<meta property="og:image:height" content="450" />
+<meta property="og:locale" content="en_US" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="PUNCHLINE — 一拳收声" />
+<meta name="twitter:description" content="A first-person telescoping-punch arena: line up the taunter mid-showoff and knock him flat." />
+<meta name="twitter:image" content="https://pipygames.com/games/punchline/poster.jpg" />
+
+<link rel="stylesheet" href="styles.css" />
+
+<!-- 广告 SDK：唯一合法形态是这条线上外链（必须排在 ES Module 入口之前）。
+     defer 让它不挡解析，也不会因外网慢而白屏；加载失败时 src/core/ads.js 自动降级为模拟广告。 -->
+<script src="https://pipygames.com/sdk/pipysdk.min.js" data-app-id="punchline" defer></script>
+
+<!-- 按需引入的本地引擎：不需要就保持注释、不加载。
+<script src="lib/phaser.min.js"></script>
+<script src="lib/three.min.js"></script>
+-->
+
+<script type="importmap">
+{
+  "imports": {
+    "config/": "./config/",
+    "core/": "./src/core/",
+    "art/": "./src/art/",
+    "game/": "./src/game/",
+    "ui/": "./src/ui/"
+  }
+}
+</script>
+</head>
+<body>
+<!-- 留白兜底：非 16:9 屏幕（4:3 平板 / 21:9 带鱼屏）stage 两侧会有空隙，用主题色光晕填充而不是黑边 -->
+<div id="backdrop" class="backdrop" aria-hidden="true"></div>
+<!-- 渲染层：铺满整个视口，背景可以出血到屏幕边缘，玩法层在内部居中成 16:9 -->
+<div id="game-root" class="game-root"></div>
+
+<!-- 交互层：逻辑坐标 1280×720，整体等比缩放（HUD/按钮/引导都在这里） -->
+<div id="stage" class="stage">
+
+  <div id="ui-root" class="ui-root">
+    <!-- ===== HUD ===== -->
+    <div class="hud" id="hud" hidden>
+      <div class="hud__group">
+        <div class="chip"><span class="chip__label" data-i18n="hud.level">Level</span><span class="chip__value" id="hud-level">1</span></div>
+        <div class="bar" id="hud-bar"><em class="bar__fill" id="hud-bar-fill"></em></div>
+      </div>
+      <div class="hud__group">
+        <div class="chip chip--goal"><span class="chip__label" data-i18n="hud.goal">Goal</span><span class="chip__value" id="hud-goal" aria-live="polite">0/8</span></div>
+        <div class="chip"><span class="chip__label" data-i18n="hud.score">Score</span><span class="chip__value" id="hud-score" aria-live="polite">0</span></div>
+        <div class="chip chip--coins"><span class="chip__label" data-i18n="hud.coins">Coins</span><span class="chip__value" id="hud-coins" aria-live="polite">0</span></div>
+        <div class="chip chip--lives"><span class="hearts" id="hud-hearts"></span></div>
+        <button class="btn btn--icon" id="btn-assist" type="button" data-state="ready" aria-label="Assist">
+          <span class="btn__icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4.5 13.5H10l-1 8.5L19 10h-5.4L15 2z"/></svg></span>
+          <span class="assist__badge" id="assist-badge">3</span>
+        </button>
+        <div class="corner-actions">
+          <button class="btn btn--icon" id="btn-sound" type="button" aria-label="Sound">
+            <span class="btn__icon ico-on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></svg></span>
+            <span class="btn__icon ico-off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m17 9 4 6"/><path d="m21 9-4 6"/></svg></span>
+          </button>
+          <button class="btn btn--icon" id="btn-pause" type="button" aria-label="Pause">
+            <span class="btn__icon"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 关卡横幅 ===== -->
+    <div class="banner" id="banner"></div>
+
+    <!-- ===== 新手引导：底部按键提示 ===== -->
+    <div class="keybar" id="keybar">
+      <span class="keybar__item"><span class="keycap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></span><span class="keycap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span><span id="keybar-move">Move</span></span>
+      <span class="keybar__sep"></span>
+      <span class="keybar__item"><span class="keycap">Esc</span><span id="keybar-pause">Pause</span></span>
+    </div>
+
+    <!-- ===== 新手引导：游戏内手势提示 ===== -->
+    <div class="hint" id="hint">
+      <span class="hint__hand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11V6a2 2 0 1 1 4 0v5"/><path d="M13 11V5a2 2 0 1 1 4 0v6"/><path d="M17 11V7a2 2 0 1 1 4 0v8a6 6 0 0 1-6 6h-2a6 6 0 0 1-6-6v-3a2 2 0 1 1 4 0"/></svg>
+      </span>
+      <span class="hint__text" id="hint-text">Move with ← →</span>
+    </div>
+
+    <!-- ===== 触屏控件 ===== -->
+    <div class="touch-controls" id="touch">
+      <div class="pad">
+        <button class="pad__btn" id="pad-left" type="button" aria-label="Left">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="pad">
+        <button class="pad__btn" id="pad-right" type="button" aria-label="Right">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- ===== 主菜单 ===== -->
+    <div class="overlay is-open" id="ov-menu">
+      <div class="panel">
+        <h1 class="panel__title" id="menu-title">PUNCHLINE</h1>
+        <p class="panel__desc" data-i18n="menu.tagline">Catch the stars</p>
+        <div class="btn-row">
+          <button class="btn" id="btn-play" type="button" data-i18n="btn.start">Start</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 暂停 ===== -->
+    <div class="overlay" id="ov-pause">
+      <div class="panel">
+        <h2 class="panel__title" data-i18n="pause.title">Paused</h2>
+        <div class="btn-row">
+          <button class="btn" id="btn-resume" type="button" data-i18n="btn.resume">Resume</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 过关结算：先给明确反馈，再由玩家点「下一关」或倒计时自动推进 ===== -->
+    <div class="overlay" id="ov-clear" role="dialog" aria-live="polite" aria-labelledby="clear-title">
+      <div class="panel panel--clear">
+        <div class="clear__stamp" id="clear-rank">S</div>
+        <p class="clear__eyebrow" id="clear-eyebrow" data-i18n="clear.eyebrow">LEVEL CLEAR</p>
+        <h2 class="panel__title" id="clear-title">Level 1 Clear</h2>
+        <p class="panel__desc" id="clear-level-name">Rooftop Warm-up</p>
+        <div class="panel__stats">
+          <div class="stat"><span class="stat__label" data-i18n="clear.down">Down</span><span class="stat__value" id="clear-down">1/1</span></div>
+          <div class="stat"><span class="stat__label" data-i18n="clear.perfect">Perfect</span><span class="stat__value" id="clear-perfect">0</span></div>
+          <div class="stat"><span class="stat__label" data-i18n="clear.gain">Score +</span><span class="stat__value" id="clear-gain">0</span></div>
+        </div>
+        <div class="clear__total">
+          <span data-i18n="clear.total">Total</span><b id="clear-total">0</b>
+          <span class="clear__coins">+<i id="clear-coins">0</i></span>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btn-next" type="button" data-i18n="btn.next">Next</button>
+        </div>
+        <p class="clear__hint" id="clear-hint">Next level in 3s</p>
+        <div class="clear__timer"><em id="clear-timer-fill"></em></div>
+      </div>
+    </div>
+
+    <!-- ===== 结算 / 复活 ===== -->
+    <div class="overlay" id="ov-over">
+      <div class="panel">
+        <h2 class="panel__title" data-i18n="over.title">Out of lives</h2>
+        <p class="panel__desc" data-i18n="over.reviveHint">One more chance with a short ad</p>
+        <div class="panel__stats">
+          <div class="stat"><span class="stat__label" data-i18n="hud.score">Score</span><span class="stat__value" id="over-score">0</span></div>
+          <div class="stat"><span class="stat__label" data-i18n="hud.best">Best</span><span class="stat__value" id="over-best">0</span></div>
+          <div class="stat"><span class="stat__label" data-i18n="hud.coins">Coins</span><span class="stat__value" id="over-coins">0</span></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn" id="btn-retry" type="button" data-i18n="btn.retry">Retry</button>
+          <button class="btn btn--ghost" id="btn-home" type="button" data-i18n="btn.home">Home</button>
+        </div>
+        <div class="panel__ad">
+          <button class="btn btn--ad" id="btn-revive" type="button" data-i18n="btn.revive">Watch ad to revive</button>
+          <button class="btn btn--accent" id="btn-double" type="button" data-i18n="btn.double">Watch ad · x2 coins</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 开屏：pipygames.com + 同风格加载动画 + 真实百分比 ===== -->
+<div id="boot" class="boot" role="status" aria-live="polite">
+  <div class="boot__card">
+    <div class="boot__brand">pipygames<span>.com</span></div>
+    <div class="boot__orb" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="boot__bar"><em id="boot-fill"></em></div>
+    <div class="boot__row">
+      <span class="boot__pct"><b id="boot-pct">0</b>%</span>
+      <span class="boot__tip" id="boot-tip" data-i18n="boot.tip">Loading…</span>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
